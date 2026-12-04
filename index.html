@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coworking Booking — Клиент и Администратор</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; margin: 0; padding: 24px; color: #111827; }
+        .container { max-width: 860px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+        .tabs { display: flex; gap: 10px; margin-bottom: 24px; }
+        .tab-btn { padding: 10px 18px; border: none; border-radius: 8px; background: #e5e7eb; cursor: pointer; font-weight: 600; color: #374151; }
+        .tab-btn.active { background: #2563eb; color: #fff; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        h1 { font-size: 24px; margin-top: 0; }
+        h2 { font-size: 18px; margin-top: 28px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+        label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #374151; }
+        input:not([type="checkbox"]), select { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; box-sizing: border-box; }
+        .service-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 8px; }
+        .service-left { display: flex; align-items: center; gap: 10px; flex: 1; }
+        .service-left input[type="checkbox"] { width: 18px; height: 18px; margin: 0; flex-shrink: 0; cursor: pointer; }
+        .qty-input { width: 70px !important; padding: 6px 8px !important; text-align: center; }
+        .status-pill { padding: 10px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+        .status-free { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .status-busy { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+        .promo-row { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 16px; }
+        .btn-secondary { padding: 10px 16px; background: #374151; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+        .total-box { text-align: right; font-size: 18px; font-weight: 700; color: #2563eb; margin: 16px 0; }
+        .btn-primary { width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+        .btn-primary:hover { background: #1d4ed8; }
+        .alert { padding: 12px; border-radius: 8px; margin-top: 14px; display: none; font-size: 14px; font-weight: 500; }
+        .alert.success { background: #d1fae5; color: #065f46; }
+        .alert.error { background: #fee2e2; color: #991b1b; }
+        .booking-card { display: flex; justify-content: space-between; align-items: center; padding: 14px; border: 1px solid #e5e7eb; border-radius: 8px; margin-top: 10px; }
+        .badge { padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-left: 6px; }
+        .badge.confirmed { background: #d1fae5; color: #065f46; }
+        .badge.cancelled { background: #fee2e2; color: #991b1b; }
+        .btn-cancel { background: #dc2626; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; }
+        th { background: #f9fafb; font-weight: 600; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('clientTab', this)">Бронирование (Клиент)</button>
+        <button class="tab-btn" onclick="switchTab('adminTab', this)">Панель администратора</button>
+    </div>
+
+    <!-- CLIENT TAB -->
+    <div id="clientTab" class="tab-content active">
+        <h1>Бронирование коворкинга</h1>
+
+        <div class="grid-2">
+            <div>
+                <label>Город</label>
+                <select id="citySelect" onchange="loadOffices()"></select>
+            </div>
+            <div>
+                <label>Офис</label>
+                <select id="officeSelect" onchange="loadWorkplaces()"></select>
+            </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+            <label>Рабочее место / Переговорная</label>
+            <select id="placeSelect" onchange="onSlotChange()"></select>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label>Начало брони</label>
+                <input type="datetime-local" id="startTime" value="2026-12-05T10:00" onchange="onSlotChange()">
+            </div>
+            <div>
+                <label>Окончание брони</label>
+                <input type="datetime-local" id="endTime" value="2026-12-05T13:00" onchange="onSlotChange()">
+            </div>
+        </div>
+
+        <div id="availabilityStatus" class="status-pill status-free">Проверка доступности слота...</div>
+
+        <div style="margin-bottom: 16px;">
+            <label>Дополнительные услуги (выберите и укажите количество)</label>
+            <div id="servicesList"></div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label>Ваше ФИО</label>
+                <input type="text" id="fullName" value="Мырзахмет Санжар">
+            </div>
+            <div>
+                <label>Телефон</label>
+                <input type="text" id="phone" value="+77011234567">
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label>Email</label>
+                <input type="email" id="email" value="sanzhar@example.kz">
+            </div>
+            <div>
+                <label>Способ оплаты</label>
+                <select id="paymentMethod">
+                    <option value="Kaspi QR">Kaspi QR</option>
+                    <option value="Банковская карта">Банковская карта</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="promo-row">
+            <div style="flex: 1;">
+                <label>Промокод (например: ASTANA10, STUDENT20)</label>
+                <input type="text" id="promoCode" placeholder="Введите промокод">
+            </div>
+            <button type="button" class="btn-secondary" onclick="applyPromo()">Применить</button>
+        </div>
+        <div id="promoMsg" style="font-size: 13px; margin-top: -10px; margin-bottom: 10px; color: #059669;"></div>
+
+        <div class="total-box" id="totalDisplay">Итого к оплате: 0.00 ₸</div>
+        <button class="btn-primary" onclick="submitBooking()">Забронировать и оплатить</button>
+        <div id="alertBox" class="alert"></div>
+
+        <h2>Мои бронирования</h2>
+        <div style="display: flex; gap: 10px;">
+            <input type="email" id="searchEmail" value="sanzhar@example.kz" placeholder="Введите email для поиска">
+            <button class="btn-secondary" onclick="loadMyBookings()">Найти</button>
+        </div>
+        <div id="myBookingsList"></div>
+    </div>
+
+    <!-- ADMIN TAB -->
+    <div id="adminTab" class="tab-content">
+        <h1>Панель администратора</h1>
+        <div id="adminAlert" class="alert"></div>
+
+        <h2>Аналитика и выручка по офисам (SQL GROUP BY)</h2>
+        <table>
+            <thead><tr><th>Офис</th><th>Город</th><th>Активных броней</th><th>Выручка (₸)</th></tr></thead>
+            <tbody id="officeReportBody"></tbody>
+        </table>
+
+        <h2>Популярность дополнительных услуг</h2>
+        <table>
+            <thead><tr><th>Услуга</th><th>Заказано (шт.)</th><th>Выручка (₸)</th></tr></thead>
+            <tbody id="serviceReportBody"></tbody>
+        </table>
+
+        <h2>Управление всеми бронированиями</h2>
+        <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 10px;">
+            <label style="margin: 0;">Фильтр по статусу:</label>
+            <select id="adminStatusFilter" style="width: 200px;" onchange="loadAdminBookings()">
+                <option value="all">Все брони</option>
+                <option value="confirmed">Активные (confirmed)</option>
+                <option value="cancelled">Отменённые (cancelled)</option>
+            </select>
+        </div>
+        <table>
+            <thead>
+                <tr><th>ID</th><th>Клиент</th><th>Офис / Место</th><th>Время</th><th>Сумма</th><th>Статус</th><th>Действие</th></tr>
+            </thead>
+            <tbody id="adminBookingsBody"></tbody>
+        </table>
+
+        <h2>Добавить новый офис</h2>
+        <div class="grid-2">
+            <div>
+                <label>Город</label>
+                <select id="adminCitySelect"></select>
+            </div>
+            <div>
+                <label>Название офиса</label>
+                <input type="text" id="newOfficeTitle" placeholder="Khan Shatyr Workspace">
+            </div>
+            <div>
+                <label>Адрес</label>
+                <input type="text" id="newOfficeAddress" placeholder="пр. Туран, 37">
+            </div>
+            <div>
+                <label>Часы работы</label>
+                <input type="text" id="newOfficeHours" value="08:00 - 22:00">
+            </div>
+        </div>
+        <button class="btn-primary" onclick="addOffice()">Добавить офис</button>
+
+        <h2>Добавить рабочее место в офис</h2>
+        <div class="grid-2">
+            <div>
+                <label>Офис</label>
+                <select id="adminOfficeSelect"></select>
+            </div>
+            <div>
+                <label>Номер места</label>
+                <input type="text" id="newPlaceNumber" placeholder="B-105">
+            </div>
+            <div>
+                <label>Тип места</label>
+                <select id="newPlaceType">
+                    <option value="Рабочий стол">Рабочий стол</option>
+                    <option value="Переговорная комната">Переговорная комната</option>
+                    <option value="Кабинет на команду">Кабинет на команду</option>
+                </select>
+            </div>
+            <div>
+                <label>Цена за час (₸)</label>
+                <input type="number" id="newPlacePrice" value="2000">
+            </div>
+        </div>
+        <button class="btn-primary" onclick="addWorkplace()">Добавить рабочее место</button>
+    </div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
+
+<script src="/app.js?v=2"></script>
