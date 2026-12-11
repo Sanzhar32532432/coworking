@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coworking Booking — Клиент и Администратор</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --text: #1f2937;
+            --border: #e5e7eb;
+        }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+        .container { max-width: 960px; margin: 0 auto; }
+        
+        /* Tabs */
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn {
+            padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer;
+            background: #e5e7eb; font-weight: 600; font-size: 15px; transition: 0.2s;
+        }
+        .tab-btn.active { background: var(--primary); color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Cards & Forms */
+        .card {
+            background: var(--card); padding: 24px; border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px;
+        }
+        h1, h2 { margin-top: 0; color: #111827; }
+        h1 { font-size: 22px; }
+        h2 { font-size: 18px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+
+        .form-group { margin-bottom: 14px; }
+        label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #374151; }
+        input[type="text"], input[type="email"], input[type="tel"], input[type="number"], input[type="datetime-local"], select {
+            width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px;
+        }
+        
+        button.btn-primary {
+            background: var(--primary); color: white; border: none; padding: 12px 20px;
+            border-radius: 8px; font-weight: 600; font-size: 15px; cursor: pointer; width: 100%;
+        }
+        button.btn-primary:hover { background: var(--primary-hover); }
+        button.btn-primary:disabled { background: #9ca3af; cursor: not-allowed; }
+
+        .btn-secondary {
+            background: #4b5563; color: white; border: none; padding: 10px 16px;
+            border-radius: 8px; font-weight: 600; cursor: pointer;
+        }
+        .btn-cancel {
+            background: #fee2e2; color: #dc2626; border: 1px solid #fecaca;
+            padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+        }
+
+        /* Alerts & Badges */
+        .alert { display: none; padding: 12px 16px; border-radius: 8px; margin-top: 14px; font-size: 14px; font-weight: 500; }
+        .alert.success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .alert.error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+
+        .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
+        .badge.confirmed { background: #dcfce7; color: #166534; }
+        .badge.cancelled { background: #f3f4f6; color: #6b7280; }
+
+        /* Bookings & Tables */
+        .booking-card {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 14px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 16px; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+        th { background: #f9fafb; font-weight: 600; color: #4b5563; }
+
+        .promo-row { display: flex; gap: 10px; }
+        .total-box { font-size: 18px; font-weight: 700; margin: 16px 0; color: #111827; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('clientTab', this)">Бронирование (Клиент)</button>
+        <button class="tab-btn" onclick="switchTab('adminTab', this)">Панель администратора</button>
+    </div>
+
+    <!-- ==================== CLIENT TAB ==================== -->
+    <div id="clientTab" class="tab-content active">
+        <div class="card">
+            <h1>Бронирование коворкинга</h1>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="citySelect">Город</label>
+                    <select id="citySelect" onchange="loadOffices()"></select>
+                </div>
+                <div class="form-group">
+                    <label for="officeSelect">Офис</label>
+                    <select id="officeSelect" onchange="loadWorkplaces()"></select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="placeSelect">Рабочее место / Переговорная</label>
+                <select id="placeSelect"></select>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="startTime">Начало брони</label>
+                    <input type="datetime-local" id="startTime" value="2026-12-08T10:00">
+                </div>
+                <div class="form-group">
+                    <label for="endTime">Окончание брони</label>
+                    <input type="datetime-local" id="endTime" value="2026-12-08T13:00">
+                </div>
+            </div>
+
+            <p id="availabilityStatus" style="font-size: 14px; font-weight: 600; margin: 4px 0 16px;">
+                Проверка доступности слота...
+            </p>
+
+            <div class="form-group">
+                <label>Дополнительные услуги (выберите и укажите количество)</label>
+                <div id="servicesList"></div>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="fullName">Ваше ФИО</label>
+                    <input type="text" id="fullName" placeholder="Мырзахмет Санжар">
+                </div>
+                <div class="form-group">
+                    <label for="phone">Телефон</label>
+                    <input type="tel" id="phone" placeholder="+77011234567">
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" placeholder="sanzhar@example.kz">
+                </div>
+                <div class="form-group">
+                    <label for="paymentMethod">Способ оплаты</label>
+                    <select id="paymentMethod">
+                        <option value="Kaspi QR">Kaspi QR</option>
+                        <option value="Банковская карта">Банковская карта</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="promoCode">Промокод (например: ASTANA10, STUDENT20)</label>
+                <div class="promo-row">
+                    <input type="text" id="promoCode" placeholder="Введите промокод">
+                    <button type="button" class="btn-secondary" onclick="applyPromo()">Применить</button>
+                </div>
+                <small id="promoMessage" style="display:block; margin-top:4px; font-weight:600;"></small>
+            </div>
+
+            <div id="totalDisplay" class="total-box">Итого к оплате: 0.00 ₸</div>
+
+            <button type="button" id="bookSubmitBtn" class="btn-primary" onclick="submitBooking()">
+                Забронировать и оплатить
+            </button>
+            <div id="alertBox" class="alert"></div>
+        </div>
+
+        <div class="card">
+            <h2>Мои бронирования</h2>
+            <div class="promo-row" style="margin-bottom: 16px;">
+                <input type="email" id="searchEmail" placeholder="Введите ваш Email для поиска">
+                <button type="button" class="btn-secondary" onclick="loadMyBookings()">Найти</button>
+            </div>
+            <div id="myBookingsList"></div>
+        </div>
+    </div>
+
+    <!-- ==================== ADMIN TAB ==================== -->
+    <div id="adminTab" class="tab-content">
+        <!-- Login Card -->
+        <div id="adminLoginCard" class="card" style="max-width: 420px; margin: 40px auto;">
+            <h2>Вход для администратора</h2>
+            <div class="form-group">
+                <label for="adminPasswordInput">Пароль администратора</label>
+                <input type="password" id="adminPasswordInput" placeholder="Введите пароль" onkeydown="if(event.key==='Enter') loginAdmin()">
+            </div>
+            <button type="button" class="btn-primary" onclick="loginAdmin()">Войти</button>
+            <div id="adminLoginError" class="alert error"></div>
+        </div>
+
+        <!-- Protected Admin Dashboard -->
+                <div id="adminDashboardContent" style="display: none;">
+            <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
+                <button type="button" class="btn-secondary" onclick="logoutAdmin()">Выйти из админки</button>
+            </div>
+            <div id="adminAlert" class="alert" style="margin-bottom: 16px;"></div>
+
+            <div class="card">
+                <h1>Панель администратора</h1>
+                <h2>Аналитика и выручка по офисам (SQL GROUP BY)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Офис</th>
+                            <th>Город</th>
+                            <th>Активных броней</th>
+                            <th>Выручка (₸)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="officeReportBody"></tbody>
+                </table>
+
+                <h2>Популярность дополнительных услуг</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Услуга</th>
+                            <th>Заказано (шт.)</th>
+                            <th>Выручка (₸)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="serviceReportBody"></tbody>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>Бронирования выше среднего чека (SQL Подзапрос)</h2>
+                <div class="form-group" style="max-width: 260px;">
+                    <label for="aboveAvgCityFilter">Фильтр по городу:</label>
+                    <select id="aboveAvgCityFilter" onchange="loadAboveAvgBookings()">
+                        <option value="">Все города</option>
+                    </select>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Клиент</th>
+                            <th>Город / Офис</th>
+                            <th>Место</th>
+                            <th>Сумма (₸)</th>
+                            <th>Средний чек по БД (₸)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="aboveAvgBody"></tbody>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>Управление всеми бронированиями</h2>
+                <div class="form-group" style="max-width: 260px;">
+                    <label for="adminStatusFilter">Фильтр по статусу:</label>
+                    <select id="adminStatusFilter" onchange="loadAdminBookings()">
+                        <option value="all">Все брони</option>
+                        <option value="confirmed">Активные (confirmed)</option>
+                        <option value="cancelled">Отменённые (cancelled)</option>
+                    </select>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Клиент</th>
+                            <th>Офис / Место</th>
+                            <th>Время</th>
+                            <th>Сумма</th>
+                            <th>Статус</th>
+                            <th>Действие</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminBookingsBody"></tbody>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>Управление промокодами</h2>
+                <div class="grid-2" style="margin-bottom: 14px;">
+                    <div class="form-group">
+                        <label for="newPromoCode">Код промокода</label>
+                        <input type="text" id="newPromoCode" placeholder="ASTANA15">
+                    </div>
+                    <div class="form-group">
+                        <label for="newPromoDiscount">Скидка (%)</label>
+                        <input type="number" id="newPromoDiscount" min="1" max="90" value="10">
+                    </div>
+                </div>
+                <button type="button" class="btn-secondary" style="margin-bottom: 16px;" onclick="addPromo()">Создать промокод</button>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Промокод</th>
+                            <th>Скидка</th>
+                            <th>Статус</th>
+                            <th>Действие</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminPromosBody"></tbody>
+                </table>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <h2>Добавить новый офис</h2>
+                    <div class="form-group">
+                        <label for="adminCitySelect">Город</label>
+                        <select id="adminCitySelect"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="newOfficeTitle">Название офиса</label>
+                        <input type="text" id="newOfficeTitle" placeholder="Esil Hub">
+                    </div>
+                    <div class="form-group">
+                        <label for="newOfficeAddress">Адрес</label>
+                        <input type="text" id="newOfficeAddress" placeholder="пр. Мангилик Ел, 55">
+                    </div>
+                    <div class="form-group">
+                        <label for="newOfficeHours">Часы работы</label>
+                        <input type="text" id="newOfficeHours" value="08:00 - 22:00">
+                    </div>
+                    <button type="button" class="btn-primary" onclick="addOffice()">Добавить офис</button>
+                </div>
+
+                <div class="card">
+                    <h2>Добавить рабочее место в офис</h2>
+                    <div class="form-group">
+                        <label for="adminOfficeSelect">Офис</label>
+                        <select id="adminOfficeSelect"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="newPlaceNumber">Номер места</label>
+                        <input type="text" id="newPlaceNumber" placeholder="A-101">
+                    </div>
+                    <div class="form-group">
+                        <label for="newPlaceType">Тип места</label>
+                        <select id="newPlaceType">
+                            <option value="Рабочий стол">Рабочий стол</option>
+                            <option value="Переговорная комната">Переговорная комната</option>
+                            <option value="Кабинет на команду">Кабинет на команду</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="newPlacePrice">Цена за час (₸)</label>
+                        <input type="number" id="newPlacePrice" value="2000">
+                    </div>
+                    <button type="button" class="btn-primary" onclick="addWorkplace()">Добавить рабочее место</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
